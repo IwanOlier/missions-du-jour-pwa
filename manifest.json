@@ -1,7 +1,7 @@
 {
-  "name": "Missions du jour",
-  "short_name": "Missions",
-  "description": "Tes missions quotidiennes, simples, avec des points.",
+  "name": "Quêtidien",
+  "short_name": "Quêtidien",
+  "description": "Ta quête quotidienne, simple, avec des points.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#EFEAE0",
