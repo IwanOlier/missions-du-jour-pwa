@@ -15,7 +15,7 @@
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap');
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; background: #EFEAE0; overscroll-behavior: none; }
+  html, body { margin: 0; height: 100%; background: #EFEAE0; overscroll-behavior: none; overflow-x: hidden; }
   #root { min-height: 100%; }
 
   :root {
@@ -32,12 +32,12 @@
   .streak { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--gold); background: var(--gold-soft); padding: 4px 9px; border-radius: 999px; }
   .greeting { font-family: 'Fraunces', serif; font-size: 30px; font-weight: 500; margin: 4px 0 16px; letter-spacing: -0.01em; }
   .subtext { color: var(--ink-soft); font-size: 14px; margin: -8px 0 16px; }
-  .statsRow { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-  .leafTrack { display: flex; gap: 6px; }
+  .statsRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
+  .leafTrack { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
   .leafDot { width: 26px; height: 26px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border);
     display: flex; align-items: center; justify-content: center; color: var(--border); transition: all .25s ease; font-size: 13px; }
   .leafDot.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); transform: scale(1.05); }
-  .pointsBadge { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+  .pointsBadge { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; flex-shrink: 0; }
   .pointsNum { font-family: 'IBM Plex Mono', monospace; font-size: 24px; font-weight: 500; color: var(--accent); }
   .pointsLabel { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 16px 14px; margin-bottom: 14px; }
@@ -51,7 +51,8 @@
   .checkBtn { width: 24px; height: 24px; border-radius: 7px; border: 1.5px solid var(--border); background: var(--surface);
     display: flex; align-items: center; justify-content: center; color: transparent; flex-shrink: 0; cursor: pointer; transition: all .18s ease; font-size: 13px; }
   .missionRow.done .checkBtn { background: var(--accent); border-color: var(--accent); color: var(--surface); }
-  .missionEmoji { font-size: 16px; } .missionName { flex: 1; font-size: 14px; }
+  .missionEmoji { font-size: 16px; flex-shrink: 0; }
+  .missionName { flex: 1; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .missionPts { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--ink-soft); }
   .removeBtn { color: var(--ink-soft); background: none; border: none; cursor: pointer; padding: 2px; font-size: 13px; }
   .bonusCard { border-color: var(--gold-soft); }
@@ -75,8 +76,8 @@
   .manageRow { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--border); }
   .manageRow:last-child { border-bottom: none; }
   .manageEmoji { font-size: 18px; }
-  .manageInfo { flex: 1; display: flex; flex-direction: column; }
-  .manageName { font-size: 14px; } .managePts { font-size: 11px; color: var(--ink-soft); font-family: 'IBM Plex Mono', monospace; }
+  .manageInfo { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .manageName { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .managePts { font-size: 11px; color: var(--ink-soft); font-family: 'IBM Plex Mono', monospace; }
   .balanceRow { display: flex; align-items: baseline; gap: 8px; margin-bottom: 18px; }
   .balanceNum { font-family: 'IBM Plex Mono', monospace; font-size: 34px; font-weight: 500; color: var(--gold); }
   .balanceLabel { font-size: 13px; color: var(--ink-soft); }
