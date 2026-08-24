@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<title>Missions du jour</title>
+
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Missions" />
+<meta name="theme-color" content="#EFEAE0" />
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap');
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #EFEAE0; overscroll-behavior: none; }
+  #root { min-height: 100%; }
+
+  :root {
+    --bg: #EFEAE0; --surface: #FBF9F4; --ink: #262420; --ink-soft: #7A7466;
+    --accent: #3F6B5E; --accent-soft: #DCE7E1; --gold: #B8862F; --gold-soft: #F1E6CC;
+    --danger: #B24C4C; --border: #E1DAC9;
+  }
+  body { font-family: 'Inter', sans-serif; color: var(--ink); }
+  .app { width: 100%; max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--bg);
+    display: flex; flex-direction: column; position: relative; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .screen { padding: calc(18px + env(safe-area-inset-top)) 18px 12px; }
+  .topline { display: flex; align-items: center; justify-content: space-between; }
+  .eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+  .streak { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--gold); background: var(--gold-soft); padding: 4px 9px; border-radius: 999px; }
+  .greeting { font-family: 'Fraunces', serif; font-size: 30px; font-weight: 500; margin: 4px 0 16px; letter-spacing: -0.01em; }
+  .subtext { color: var(--ink-soft); font-size: 14px; margin: -8px 0 16px; }
+  .statsRow { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .leafTrack { display: flex; gap: 6px; }
+  .leafDot { width: 26px; height: 26px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; color: var(--border); transition: all .25s ease; font-size: 13px; }
+  .leafDot.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); transform: scale(1.05); }
+  .pointsBadge { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+  .pointsNum { font-family: 'IBM Plex Mono', monospace; font-size: 24px; font-weight: 500; color: var(--accent); }
+  .pointsLabel { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 16px 14px; margin-bottom: 14px; }
+  .cardHeadRow { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .cardHeadRow h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  .countPill { font-size: 12px; font-family: 'IBM Plex Mono', monospace; color: var(--ink-soft); background: var(--bg); padding: 2px 8px; border-radius: 999px; }
+  .missionList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .missionRow { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--border); }
+  .missionRow:last-child { border-bottom: none; }
+  .missionRow.done .missionName { color: var(--ink-soft); text-decoration: line-through; text-decoration-color: var(--border); }
+  .checkBtn { width: 24px; height: 24px; border-radius: 7px; border: 1.5px solid var(--border); background: var(--surface);
+    display: flex; align-items: center; justify-content: center; color: transparent; flex-shrink: 0; cursor: pointer; transition: all .18s ease; font-size: 13px; }
+  .missionRow.done .checkBtn { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+  .missionEmoji { font-size: 16px; } .missionName { flex: 1; font-size: 14px; }
+  .missionPts { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--ink-soft); }
+  .removeBtn { color: var(--ink-soft); background: none; border: none; cursor: pointer; padding: 2px; font-size: 13px; }
+  .bonusCard { border-color: var(--gold-soft); }
+  .ghostBtn { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; color: var(--gold); font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 6px; }
+  .bonusPicker { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .bonusPickBtn { display: flex; align-items: center; gap: 8px; text-align: left; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; font-size: 13px; cursor: pointer; color: var(--ink); width: 100%; }
+  .miniPts { margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--gold); }
+  .emptyHint { list-style: none; color: var(--ink-soft); font-size: 13px; padding: 10px 2px; font-style: italic; }
+  .historyList { list-style: none; margin: 0; padding: 0; }
+  .historyRow { display: flex; align-items: center; justify-content: space-between; padding: 11px 2px; border-bottom: 1px solid var(--border); }
+  .historyRow:last-child { border-bottom: none; }
+  .historyDate { display: flex; flex-direction: column; }
+  .historyDay { font-size: 13px; text-transform: capitalize; }
+  .historyFixed { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+  .historyPts { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: var(--accent); font-weight: 500; }
+  .segControl { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 3px; margin-bottom: 14px; }
+  .segControl button { flex: 1; border: none; background: none; padding: 8px; font-size: 13px; font-weight: 600; color: var(--ink-soft); border-radius: 9px; cursor: pointer; }
+  .segControl .segOn { background: var(--accent-soft); color: var(--accent); }
+  .manageList { list-style: none; margin: 0 0 10px; padding: 0; }
+  .manageRow { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--border); }
+  .manageRow:last-child { border-bottom: none; }
+  .manageEmoji { font-size: 18px; }
+  .manageInfo { flex: 1; display: flex; flex-direction: column; }
+  .manageName { font-size: 14px; } .managePts { font-size: 11px; color: var(--ink-soft); font-family: 'IBM Plex Mono', monospace; }
+  .iconBtn { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; width: 30px; height: 30px;
+    display: flex; align-items: center; justify-content: center; color: var(--ink-soft); cursor: pointer; font-size: 13px; }
+  .iconBtn.danger { color: var(--danger); }
+  .addMissionBtn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: var(--accent-soft);
+    color: var(--accent); border: none; border-radius: 12px; padding: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .tabbar { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--surface); border-top: 1px solid var(--border);
+    max-width: 480px; margin: 0 auto; padding: 8px 10px calc(12px + env(safe-area-inset-bottom)); }
+  .tabBtn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: none;
+    color: var(--ink-soft); font-size: 10px; font-weight: 600; cursor: pointer; padding: 4px; }
+  .tabBtn.tabOn { color: var(--accent); }
+  .tabIcon { font-size: 18px; }
+  .modalOverlay { position: fixed; inset: 0; background: rgba(38,36,32,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .modalCard { background: var(--surface); width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 20px 18px calc(24px + env(safe-area-inset-bottom)); max-height: 85vh; overflow-y: auto; }
+  .modalCard h3 { font-family: 'Fraunces', serif; font-weight: 500; font-size: 18px; margin: 0 0 14px; }
+  .formLabel { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); margin: 12px 0 6px; }
+  .emojiGrid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .emojiBtn { width: 38px; height: 38px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--bg); font-size: 16px; cursor: pointer; }
+  .emojiBtn.emojiOn { border-color: var(--accent); background: var(--accent-soft); }
+  .formInput { width: 100%; border: 1.5px solid var(--border); background: var(--bg); border-radius: 10px; padding: 10px 12px; font-size: 16px; font-family: 'Inter', sans-serif; color: var(--ink); }
+  .formActions { display: flex; gap: 10px; margin-top: 20px; }
+  .secondaryBtn, .primaryBtn { flex: 1; border: none; border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .secondaryBtn { background: var(--bg); color: var(--ink-soft); }
+  .primaryBtn { background: var(--accent); color: var(--surface); }
+
+  .celebrateOverlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 20; }
+  .celebrateBurst { position: absolute; width: 0; height: 0; }
+  .celebrateBit { position: absolute; font-size: 20px; opacity: 0;
+    animation: celebrateFly 1.1s ease-out forwards; animation-delay: calc(var(--i) * 35ms); }
+  .celebrateBit:nth-child(odd) { animation-name: celebrateFlyLeft; }
+  @keyframes celebrateFly {
+    0% { opacity: 1; transform: translate(0,0) scale(.6); }
+    100% { opacity: 0; transform: translate(70px,-140px) scale(1.1); }
+  }
+  @keyframes celebrateFlyLeft {
+    0% { opacity: 1; transform: translate(0,0) scale(.6); }
+    100% { opacity: 0; transform: translate(-70px,-140px) scale(1.1); }
+  }
+  .celebrateToast { background: var(--ink); color: var(--surface); font-family: 'Fraunces', serif; font-size: 16px;
+    padding: 12px 20px; border-radius: 999px; box-shadow: 0 8px 24px rgba(38,36,32,.25);
+    animation: celebrateToast 1.8s ease forwards; }
+  @keyframes celebrateToast {
+    0% { opacity: 0; transform: translateY(8px) scale(.95); }
+    12% { opacity: 1; transform: translateY(0) scale(1); }
+    80% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-6px) scale(.98); }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="app.js"></script>
+
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
