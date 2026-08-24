@@ -49,7 +49,24 @@ const defaultData = {
     name: "Écrire 5 min",
     points: 8
   }],
-  days: {}
+  rewardsPool: [{
+    id: "r1",
+    emoji: "🍫",
+    name: "Petit plaisir sucré",
+    cost: 15
+  }, {
+    id: "r2",
+    emoji: "🎬",
+    name: "Soirée film au choix",
+    cost: 40
+  }, {
+    id: "r3",
+    emoji: "🛍️",
+    name: "Un achat plaisir",
+    cost: 120
+  }],
+  days: {},
+  redemptions: []
 };
 function dateKey(d) {
   const y = d.getFullYear(),
@@ -98,7 +115,15 @@ function motivationLine(done, total, streak) {
 function loadData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaultData,
+        ...parsed,
+        rewardsPool: parsed.rewardsPool || defaultData.rewardsPool,
+        redemptions: parsed.redemptions || []
+      };
+    }
   } catch (e) {}
   localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultData));
   return defaultData;
@@ -109,7 +134,12 @@ function App() {
   const [addingBonus, setAddingBonus] = useState(false);
   const [editSection, setEditSection] = useState("fixed");
   const [formOpen, setFormOpen] = useState(null);
+  const [rewardFormOpen, setRewardFormOpen] = useState(null);
   const [celebrate, setCelebrate] = useState(false);
+  const [rewardCelebrate, setRewardCelebrate] = useState(null);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
   const persist = useCallback(updater => {
     setData(prev => {
       const next = typeof updater === "function" ? updater(prev) : updater;
@@ -155,7 +185,7 @@ function App() {
       return day;
     });
   }
-  const wasCompleteRef = useRef(false);
+  const wasCompleteRef = useRef(data.fixedMissions.length > 0 && data.fixedMissions.every(m => today.doneIds.includes(m.id)));
   useEffect(() => {
     const isComplete = data.fixedMissions.length > 0 && data.fixedMissions.every(m => today.doneIds.includes(m.id));
     if (isComplete && !wasCompleteRef.current) {
@@ -167,6 +197,60 @@ function App() {
     }
     wasCompleteRef.current = isComplete;
   }, [today.doneIds, data.fixedMissions]);
+  const totalEarned = Object.values(data.days).reduce((s, day) => s + day.doneIds.reduce((s2, id) => s2 + (allMissionsById[id]?.points || 0), 0), 0);
+  const totalSpent = data.redemptions.reduce((s, r) => s + r.cost, 0);
+  const balance = totalEarned - totalSpent;
+  const redemptionsCountRef = useRef(data.redemptions.length);
+  useEffect(() => {
+    if (data.redemptions.length > redemptionsCountRef.current) {
+      setRewardCelebrate(data.redemptions[data.redemptions.length - 1]);
+      if (navigator.vibrate) navigator.vibrate([20, 40, 20, 40, 20]);
+      const t = setTimeout(() => setRewardCelebrate(null), 1800);
+      redemptionsCountRef.current = data.redemptions.length;
+      return () => clearTimeout(t);
+    }
+    redemptionsCountRef.current = data.redemptions.length;
+  }, [data.redemptions]);
+  function redeemReward(reward) {
+    persist(prev => {
+      const earned = Object.values(prev.days).reduce((s, day) => s + day.doneIds.reduce((s2, id) => {
+        const m = prev.fixedMissions.find(x => x.id === id) || prev.bonusPool.find(x => x.id === id);
+        return s2 + (m?.points || 0);
+      }, 0), 0);
+      const spent = prev.redemptions.reduce((s, r) => s + r.cost, 0);
+      if (earned - spent < reward.cost) return prev;
+      return {
+        ...prev,
+        redemptions: [...prev.redemptions, {
+          id: newId("rdm"),
+          emoji: reward.emoji,
+          name: reward.name,
+          cost: reward.cost,
+          at: Date.now()
+        }]
+      };
+    });
+  }
+  function saveReward(reward) {
+    persist(prev => {
+      const exists = prev.rewardsPool.some(r => r.id === reward.id);
+      const nextList = exists ? prev.rewardsPool.map(r => r.id === reward.id ? reward : r) : [...prev.rewardsPool, {
+        ...reward,
+        id: newId("r")
+      }];
+      return {
+        ...prev,
+        rewardsPool: nextList
+      };
+    });
+    setRewardFormOpen(null);
+  }
+  function deleteReward(id) {
+    persist(prev => ({
+      ...prev,
+      rewardsPool: prev.rewardsPool.filter(r => r.id !== id)
+    }));
+  }
   function addBonusToToday(id) {
     updateToday(day => {
       if (!day.activeBonusIds.includes(id)) day.activeBonusIds = [...day.activeBonusIds, id];
@@ -367,7 +451,65 @@ function App() {
       section: editSection,
       mission: null
     })
-  }, "+ Nouvelle mission ", editSection === "fixed" ? "fixe" : "bonus"))), /*#__PURE__*/React.createElement("nav", {
+  }, "+ Nouvelle mission ", editSection === "fixed" ? "fixe" : "bonus"))), tab === "rewards" && /*#__PURE__*/React.createElement("div", {
+    className: "screen"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "topline"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "eyebrow"
+  }, "Récompenses")), /*#__PURE__*/React.createElement("h1", {
+    className: "greeting"
+  }, "Ta cagnotte"), /*#__PURE__*/React.createElement("p", {
+    className: "subtext"
+  }, "Échange tes points contre des petits plaisirs que tu choisis toi-même."), /*#__PURE__*/React.createElement("div", {
+    className: "balanceRow"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "balanceNum"
+  }, balance), /*#__PURE__*/React.createElement("span", {
+    className: "balanceLabel"
+  }, "points disponibles")), /*#__PURE__*/React.createElement("section", {
+    className: "card"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "cardHeadRow"
+  }, /*#__PURE__*/React.createElement("h2", null, "Catalogue"), /*#__PURE__*/React.createElement("button", {
+    className: "ghostBtn",
+    onClick: () => setRewardFormOpen({
+      reward: null
+    })
+  }, "+ Ajouter")), /*#__PURE__*/React.createElement("ul", {
+    className: "manageList"
+  }, data.rewardsPool.map(r => /*#__PURE__*/React.createElement(RewardRow, {
+    key: r.id,
+    reward: r,
+    balance: balance,
+    onRedeem: () => redeemReward(r),
+    onEdit: () => setRewardFormOpen({
+      reward: r
+    }),
+    onDelete: () => deleteReward(r.id)
+  })), data.rewardsPool.length === 0 && /*#__PURE__*/React.createElement(EmptyHint, {
+    text: "Ajoute une récompense pour commencer à dépenser tes points."
+  }))), data.redemptions.length > 0 && /*#__PURE__*/React.createElement("section", {
+    className: "card"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "cardHeadRow"
+  }, /*#__PURE__*/React.createElement("h2", null, "Échangé récemment")), /*#__PURE__*/React.createElement("ul", {
+    className: "historyList"
+  }, [...data.redemptions].reverse().slice(0, 10).map(r => /*#__PURE__*/React.createElement("li", {
+    key: r.id,
+    className: "historyRow"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "historyDate"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "redemptionName"
+  }, r.emoji, " ", r.name), /*#__PURE__*/React.createElement("span", {
+    className: "historyFixed"
+  }, new Date(r.at).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "long"
+  }))), /*#__PURE__*/React.createElement("span", {
+    className: "historyPts"
+  }, "-", r.cost, " pts")))))), /*#__PURE__*/React.createElement("nav", {
     className: "tabbar"
   }, /*#__PURE__*/React.createElement(TabBtn, {
     active: tab === "today",
@@ -380,6 +522,11 @@ function App() {
     icon: "🕐",
     label: "Historique"
   }), /*#__PURE__*/React.createElement(TabBtn, {
+    active: tab === "rewards",
+    onClick: () => setTab("rewards"),
+    icon: "🎁",
+    label: "Récompenses"
+  }), /*#__PURE__*/React.createElement(TabBtn, {
     active: tab === "manage",
     onClick: () => setTab("manage"),
     icon: "⚙️",
@@ -389,10 +536,22 @@ function App() {
     mission: formOpen.mission,
     onCancel: () => setFormOpen(null),
     onSave: m => saveMission(formOpen.section, m)
-  }), celebrate && /*#__PURE__*/React.createElement(Celebration, null));
+  }), rewardFormOpen && /*#__PURE__*/React.createElement(RewardForm, {
+    reward: rewardFormOpen.reward,
+    onCancel: () => setRewardFormOpen(null),
+    onSave: saveReward
+  }), celebrate && /*#__PURE__*/React.createElement(Celebration, {
+    text: "Journée complète 🎉",
+    bits: ["🍃", "✨", "🍃", "✨", "🍃", "✨", "🍃", "✨", "🍃", "✨", "🍃", "✨"]
+  }), rewardCelebrate && /*#__PURE__*/React.createElement(Celebration, {
+    text: `${rewardCelebrate.emoji} Récompense débloquée !`,
+    bits: ["🎁", "✨", "🎉", "✨", "🎁", "✨", "🎉", "✨", "🎁", "✨", "🎉", "✨"]
+  }));
 }
-function Celebration() {
-  const bits = ["🍃", "✨", "🍃", "✨", "🍃", "✨", "🍃", "✨", "🍃", "✨", "🍃", "✨"];
+function Celebration({
+  text,
+  bits
+}) {
   return /*#__PURE__*/React.createElement("div", {
     className: "celebrateOverlay"
   }, /*#__PURE__*/React.createElement("div", {
@@ -405,7 +564,39 @@ function Celebration() {
     }
   }, b))), /*#__PURE__*/React.createElement("div", {
     className: "celebrateToast"
-  }, "Journée complète 🎉"));
+  }, text));
+}
+function RewardRow({
+  reward,
+  balance,
+  onRedeem,
+  onEdit,
+  onDelete
+}) {
+  const canAfford = balance >= reward.cost;
+  return /*#__PURE__*/React.createElement("li", {
+    className: "rewardRow"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "manageRow"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "manageEmoji"
+  }, reward.emoji), /*#__PURE__*/React.createElement("div", {
+    className: "manageInfo"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "manageName"
+  }, reward.name), /*#__PURE__*/React.createElement("span", {
+    className: "managePts"
+  }, reward.cost, " pts")), /*#__PURE__*/React.createElement("button", {
+    className: "iconBtn",
+    onClick: onEdit
+  }, "✎"), /*#__PURE__*/React.createElement("button", {
+    className: "iconBtn danger",
+    onClick: onDelete
+  }, "🗑")), /*#__PURE__*/React.createElement("button", {
+    className: "redeemBtn",
+    disabled: !canAfford,
+    onClick: onRedeem
+  }, canAfford ? "Échanger" : `Encore ${reward.cost - balance} pts`));
 }
 function MissionRow({
   mission,
@@ -450,22 +641,24 @@ function EmptyHint({
     className: "emptyHint"
   }, text);
 }
-function MissionForm({
-  section,
-  mission,
+function ItemForm({
+  title,
+  numberLabel,
+  numberPlaceholder,
+  namePlaceholder,
+  initial,
   onCancel,
   onSave
 }) {
-  const [emoji, setEmoji] = useState(mission?.emoji || EMOJI_CHOICES[0]);
-  const [name, setName] = useState(mission?.name || "");
-  const [points, setPoints] = useState(mission?.points ?? 10);
+  const [emoji, setEmoji] = useState(initial?.emoji || EMOJI_CHOICES[0]);
+  const [name, setName] = useState(initial?.name || "");
+  const [value, setValue] = useState(initial?.value ?? 10);
   function submit() {
     if (!name.trim()) return;
     onSave({
-      id: mission?.id,
       emoji,
       name: name.trim(),
-      points: Math.max(0, Math.round(Number(points)) || 0)
+      value: Math.max(0, Math.round(Number(value)) || 0)
     });
   }
   return /*#__PURE__*/React.createElement("div", {
@@ -474,7 +667,7 @@ function MissionForm({
   }, /*#__PURE__*/React.createElement("div", {
     className: "modalCard",
     onClick: e => e.stopPropagation()
-  }, /*#__PURE__*/React.createElement("h3", null, mission ? "Modifier la mission" : "Nouvelle mission", " ", section === "bonus" ? "bonus" : "fixe"), /*#__PURE__*/React.createElement("label", {
+  }, /*#__PURE__*/React.createElement("h3", null, title), /*#__PURE__*/React.createElement("label", {
     className: "formLabel"
   }, "Icône"), /*#__PURE__*/React.createElement("div", {
     className: "emojiGrid"
@@ -488,15 +681,15 @@ function MissionForm({
     className: "formInput",
     value: name,
     onChange: e => setName(e.target.value),
-    placeholder: "Ex : Méditation"
+    placeholder: namePlaceholder
   }), /*#__PURE__*/React.createElement("label", {
     className: "formLabel"
-  }, "Points"), /*#__PURE__*/React.createElement("input", {
+  }, numberLabel), /*#__PURE__*/React.createElement("input", {
     className: "formInput",
     type: "number",
     min: "0",
-    value: points,
-    onChange: e => setPoints(e.target.value)
+    value: value,
+    onChange: e => setValue(e.target.value)
   }), /*#__PURE__*/React.createElement("div", {
     className: "formActions"
   }, /*#__PURE__*/React.createElement("button", {
@@ -506,5 +699,52 @@ function MissionForm({
     className: "primaryBtn",
     onClick: submit
   }, "Enregistrer"))));
+}
+function MissionForm({
+  section,
+  mission,
+  onCancel,
+  onSave
+}) {
+  return /*#__PURE__*/React.createElement(ItemForm, {
+    title: `${mission ? "Modifier la mission" : "Nouvelle mission"} ${section === "bonus" ? "bonus" : "fixe"}`,
+    numberLabel: "Points",
+    namePlaceholder: "Ex : Méditation",
+    initial: mission ? {
+      emoji: mission.emoji,
+      name: mission.name,
+      value: mission.points
+    } : null,
+    onCancel: onCancel,
+    onSave: v => onSave({
+      id: mission?.id,
+      emoji: v.emoji,
+      name: v.name,
+      points: v.value
+    })
+  });
+}
+function RewardForm({
+  reward,
+  onCancel,
+  onSave
+}) {
+  return /*#__PURE__*/React.createElement(ItemForm, {
+    title: reward ? "Modifier la récompense" : "Nouvelle récompense",
+    numberLabel: "Coût en points",
+    namePlaceholder: "Ex : Soirée film",
+    initial: reward ? {
+      emoji: reward.emoji,
+      name: reward.name,
+      value: reward.cost
+    } : null,
+    onCancel: onCancel,
+    onSave: v => onSave({
+      id: reward?.id,
+      emoji: v.emoji,
+      name: v.name,
+      cost: v.value
+    })
+  });
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));

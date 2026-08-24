@@ -15,7 +15,13 @@ const defaultData = {
     { id: "b3", emoji: "📞", name: "Appeler un proche", points: 8 },
     { id: "b4", emoji: "✍️", name: "Écrire 5 min", points: 8 },
   ],
+  rewardsPool: [
+    { id: "r1", emoji: "🍫", name: "Petit plaisir sucré", cost: 15 },
+    { id: "r2", emoji: "🎬", name: "Soirée film au choix", cost: 40 },
+    { id: "r3", emoji: "🛍️", name: "Un achat plaisir", cost: 120 },
+  ],
   days: {},
+  redemptions: [],
 };
 
 function dateKey(d) {
@@ -53,7 +59,10 @@ function motivationLine(done, total, streak) {
 function loadData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { ...defaultData, ...parsed, rewardsPool: parsed.rewardsPool || defaultData.rewardsPool, redemptions: parsed.redemptions || [] };
+    }
   } catch (e) {}
   localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultData));
   return defaultData;
@@ -65,7 +74,11 @@ function App() {
   const [addingBonus, setAddingBonus] = useState(false);
   const [editSection, setEditSection] = useState("fixed");
   const [formOpen, setFormOpen] = useState(null);
+  const [rewardFormOpen, setRewardFormOpen] = useState(null);
   const [celebrate, setCelebrate] = useState(false);
+  const [rewardCelebrate, setRewardCelebrate] = useState(null);
+
+  useEffect(() => { window.scrollTo(0, 0); }, [tab]);
 
   const persist = useCallback((updater) => {
     setData(prev => {
@@ -96,7 +109,7 @@ function App() {
     updateToday(day => { day.doneIds = day.doneIds.includes(id) ? day.doneIds.filter(x=>x!==id) : [...day.doneIds, id]; return day; });
   }
 
-  const wasCompleteRef = useRef(false);
+  const wasCompleteRef = useRef(data.fixedMissions.length > 0 && data.fixedMissions.every(m => today.doneIds.includes(m.id)));
   useEffect(() => {
     const isComplete = data.fixedMissions.length > 0 && data.fixedMissions.every(m => today.doneIds.includes(m.id));
     if (isComplete && !wasCompleteRef.current) {
@@ -108,6 +121,47 @@ function App() {
     }
     wasCompleteRef.current = isComplete;
   }, [today.doneIds, data.fixedMissions]);
+
+  const totalEarned = Object.values(data.days).reduce((s, day) =>
+    s + day.doneIds.reduce((s2, id) => s2 + (allMissionsById[id]?.points || 0), 0), 0);
+  const totalSpent = data.redemptions.reduce((s, r) => s + r.cost, 0);
+  const balance = totalEarned - totalSpent;
+
+  const redemptionsCountRef = useRef(data.redemptions.length);
+  useEffect(() => {
+    if (data.redemptions.length > redemptionsCountRef.current) {
+      setRewardCelebrate(data.redemptions[data.redemptions.length - 1]);
+      if (navigator.vibrate) navigator.vibrate([20, 40, 20, 40, 20]);
+      const t = setTimeout(() => setRewardCelebrate(null), 1800);
+      redemptionsCountRef.current = data.redemptions.length;
+      return () => clearTimeout(t);
+    }
+    redemptionsCountRef.current = data.redemptions.length;
+  }, [data.redemptions]);
+
+  function redeemReward(reward) {
+    persist(prev => {
+      const earned = Object.values(prev.days).reduce((s, day) =>
+        s + day.doneIds.reduce((s2, id) => {
+          const m = prev.fixedMissions.find(x => x.id === id) || prev.bonusPool.find(x => x.id === id);
+          return s2 + (m?.points || 0);
+        }, 0), 0);
+      const spent = prev.redemptions.reduce((s, r) => s + r.cost, 0);
+      if (earned - spent < reward.cost) return prev;
+      return { ...prev, redemptions: [...prev.redemptions, { id: newId("rdm"), emoji: reward.emoji, name: reward.name, cost: reward.cost, at: Date.now() }] };
+    });
+  }
+  function saveReward(reward) {
+    persist(prev => {
+      const exists = prev.rewardsPool.some(r => r.id === reward.id);
+      const nextList = exists ? prev.rewardsPool.map(r => r.id === reward.id ? reward : r) : [...prev.rewardsPool, { ...reward, id: newId("r") }];
+      return { ...prev, rewardsPool: nextList };
+    });
+    setRewardFormOpen(null);
+  }
+  function deleteReward(id) {
+    persist(prev => ({ ...prev, rewardsPool: prev.rewardsPool.filter(r => r.id !== id) }));
+  }
   function addBonusToToday(id) {
     updateToday(day => { if (!day.activeBonusIds.includes(id)) day.activeBonusIds = [...day.activeBonusIds, id]; return day; });
     setAddingBonus(false);
@@ -250,9 +304,53 @@ function App() {
         </div>
       )}
 
+      {tab === "rewards" && (
+        <div className="screen">
+          <div className="topline"><span className="eyebrow">Récompenses</span></div>
+          <h1 className="greeting">Ta cagnotte</h1>
+          <p className="subtext">Échange tes points contre des petits plaisirs que tu choisis toi-même.</p>
+          <div className="balanceRow">
+            <span className="balanceNum">{balance}</span>
+            <span className="balanceLabel">points disponibles</span>
+          </div>
+          <section className="card">
+            <div className="cardHeadRow">
+              <h2>Catalogue</h2>
+              <button className="ghostBtn" onClick={()=>setRewardFormOpen({reward:null})}>+ Ajouter</button>
+            </div>
+            <ul className="manageList">
+              {data.rewardsPool.map(r => (
+                <RewardRow key={r.id} reward={r} balance={balance}
+                  onRedeem={()=>redeemReward(r)}
+                  onEdit={()=>setRewardFormOpen({reward:r})}
+                  onDelete={()=>deleteReward(r.id)} />
+              ))}
+              {data.rewardsPool.length === 0 && <EmptyHint text="Ajoute une récompense pour commencer à dépenser tes points." />}
+            </ul>
+          </section>
+          {data.redemptions.length > 0 && (
+            <section className="card">
+              <div className="cardHeadRow"><h2>Échangé récemment</h2></div>
+              <ul className="historyList">
+                {[...data.redemptions].reverse().slice(0,10).map(r => (
+                  <li key={r.id} className="historyRow">
+                    <div className="historyDate">
+                      <span className="redemptionName">{r.emoji} {r.name}</span>
+                      <span className="historyFixed">{new Date(r.at).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})}</span>
+                    </div>
+                    <span className="historyPts">-{r.cost} pts</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+
       <nav className="tabbar">
         <TabBtn active={tab==="today"} onClick={()=>setTab("today")} icon="🏠" label="Aujourd'hui" />
         <TabBtn active={tab==="history"} onClick={()=>setTab("history")} icon="🕐" label="Historique" />
+        <TabBtn active={tab==="rewards"} onClick={()=>setTab("rewards")} icon="🎁" label="Récompenses" />
         <TabBtn active={tab==="manage"} onClick={()=>setTab("manage")} icon="⚙️" label="Missions" />
       </nav>
 
@@ -260,20 +358,41 @@ function App() {
         <MissionForm section={formOpen.section} mission={formOpen.mission}
           onCancel={()=>setFormOpen(null)} onSave={(m)=>saveMission(formOpen.section, m)} />
       )}
-      {celebrate && <Celebration />}
+      {rewardFormOpen && (
+        <RewardForm reward={rewardFormOpen.reward}
+          onCancel={()=>setRewardFormOpen(null)} onSave={saveReward} />
+      )}
+      {celebrate && <Celebration text="Journée complète 🎉" bits={["🍃","✨","🍃","✨","🍃","✨","🍃","✨","🍃","✨","🍃","✨"]} />}
+      {rewardCelebrate && <Celebration text={`${rewardCelebrate.emoji} Récompense débloquée !`} bits={["🎁","✨","🎉","✨","🎁","✨","🎉","✨","🎁","✨","🎉","✨"]} />}
     </div>
   );
 }
 
-function Celebration() {
-  const bits = ["🍃","✨","🍃","✨","🍃","✨","🍃","✨","🍃","✨","🍃","✨"];
+function Celebration({ text, bits }) {
   return (
     <div className="celebrateOverlay">
       <div className="celebrateBurst">
         {bits.map((b,i) => <span key={i} className="celebrateBit" style={{"--i": i}}>{b}</span>)}
       </div>
-      <div className="celebrateToast">Journée complète 🎉</div>
+      <div className="celebrateToast">{text}</div>
     </div>
+  );
+}
+
+function RewardRow({ reward, balance, onRedeem, onEdit, onDelete }) {
+  const canAfford = balance >= reward.cost;
+  return (
+    <li className="rewardRow">
+      <div className="manageRow">
+        <span className="manageEmoji">{reward.emoji}</span>
+        <div className="manageInfo"><span className="manageName">{reward.name}</span><span className="managePts">{reward.cost} pts</span></div>
+        <button className="iconBtn" onClick={onEdit}>✎</button>
+        <button className="iconBtn danger" onClick={onDelete}>🗑</button>
+      </div>
+      <button className="redeemBtn" disabled={!canAfford} onClick={onRedeem}>
+        {canAfford ? "Échanger" : `Encore ${reward.cost - balance} pts`}
+      </button>
+    </li>
   );
 }
 
@@ -297,18 +416,18 @@ function TabBtn({ active, onClick, icon, label }) {
 }
 function EmptyHint({ text }) { return <li className="emptyHint">{text}</li>; }
 
-function MissionForm({ section, mission, onCancel, onSave }) {
-  const [emoji, setEmoji] = useState(mission?.emoji || EMOJI_CHOICES[0]);
-  const [name, setName] = useState(mission?.name || "");
-  const [points, setPoints] = useState(mission?.points ?? 10);
+function ItemForm({ title, numberLabel, numberPlaceholder, namePlaceholder, initial, onCancel, onSave }) {
+  const [emoji, setEmoji] = useState(initial?.emoji || EMOJI_CHOICES[0]);
+  const [name, setName] = useState(initial?.name || "");
+  const [value, setValue] = useState(initial?.value ?? 10);
   function submit() {
     if (!name.trim()) return;
-    onSave({ id: mission?.id, emoji, name: name.trim(), points: Math.max(0, Math.round(Number(points)) || 0) });
+    onSave({ emoji, name: name.trim(), value: Math.max(0, Math.round(Number(value)) || 0) });
   }
   return (
     <div className="modalOverlay" onClick={onCancel}>
       <div className="modalCard" onClick={e=>e.stopPropagation()}>
-        <h3>{mission?"Modifier la mission":"Nouvelle mission"} {section==="bonus"?"bonus":"fixe"}</h3>
+        <h3>{title}</h3>
         <label className="formLabel">Icône</label>
         <div className="emojiGrid">
           {EMOJI_CHOICES.map(e => (
@@ -316,15 +435,39 @@ function MissionForm({ section, mission, onCancel, onSave }) {
           ))}
         </div>
         <label className="formLabel">Nom</label>
-        <input className="formInput" value={name} onChange={e=>setName(e.target.value)} placeholder="Ex : Méditation" />
-        <label className="formLabel">Points</label>
-        <input className="formInput" type="number" min="0" value={points} onChange={e=>setPoints(e.target.value)} />
+        <input className="formInput" value={name} onChange={e=>setName(e.target.value)} placeholder={namePlaceholder} />
+        <label className="formLabel">{numberLabel}</label>
+        <input className="formInput" type="number" min="0" value={value} onChange={e=>setValue(e.target.value)} />
         <div className="formActions">
           <button className="secondaryBtn" onClick={onCancel}>Annuler</button>
           <button className="primaryBtn" onClick={submit}>Enregistrer</button>
         </div>
       </div>
     </div>
+  );
+}
+
+function MissionForm({ section, mission, onCancel, onSave }) {
+  return (
+    <ItemForm
+      title={`${mission?"Modifier la mission":"Nouvelle mission"} ${section==="bonus"?"bonus":"fixe"}`}
+      numberLabel="Points" namePlaceholder="Ex : Méditation"
+      initial={mission ? { emoji: mission.emoji, name: mission.name, value: mission.points } : null}
+      onCancel={onCancel}
+      onSave={(v)=>onSave({ id: mission?.id, emoji: v.emoji, name: v.name, points: v.value })}
+    />
+  );
+}
+
+function RewardForm({ reward, onCancel, onSave }) {
+  return (
+    <ItemForm
+      title={reward ? "Modifier la récompense" : "Nouvelle récompense"}
+      numberLabel="Coût en points" namePlaceholder="Ex : Soirée film"
+      initial={reward ? { emoji: reward.emoji, name: reward.name, value: reward.cost } : null}
+      onCancel={onCancel}
+      onSave={(v)=>onSave({ id: reward?.id, emoji: v.emoji, name: v.name, cost: v.value })}
+    />
   );
 }
 

@@ -77,6 +77,16 @@
   .manageEmoji { font-size: 18px; }
   .manageInfo { flex: 1; display: flex; flex-direction: column; }
   .manageName { font-size: 14px; } .managePts { font-size: 11px; color: var(--ink-soft); font-family: 'IBM Plex Mono', monospace; }
+  .balanceRow { display: flex; align-items: baseline; gap: 8px; margin-bottom: 18px; }
+  .balanceNum { font-family: 'IBM Plex Mono', monospace; font-size: 34px; font-weight: 500; color: var(--gold); }
+  .balanceLabel { font-size: 13px; color: var(--ink-soft); }
+  .rewardRow { padding: 10px 2px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .rewardRow:last-child { border-bottom: none; }
+  .rewardRow .manageRow { border-bottom: none; padding: 0; }
+  .redeemBtn { width: 100%; border: none; border-radius: 10px; padding: 9px; font-size: 13px; font-weight: 600; cursor: pointer;
+    background: var(--gold-soft); color: var(--gold); }
+  .redeemBtn:disabled { background: var(--bg); color: var(--ink-soft); cursor: default; }
+  .redemptionName { font-size: 13px; }
   .iconBtn { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; width: 30px; height: 30px;
     display: flex; align-items: center; justify-content: center; color: var(--ink-soft); cursor: pointer; font-size: 13px; }
   .iconBtn.danger { color: var(--danger); }
