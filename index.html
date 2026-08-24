@@ -145,8 +145,15 @@
 
 <script>
   if ("serviceWorker" in navigator) {
+    let reg = null;
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
+      navigator.serviceWorker.register("sw.js").then(r => { reg = r; }).catch(() => {});
+    });
+    // GitHub Pages caches sw.js for 10 min, and re-opening an installed
+    // phone app doesn't reliably trigger the browser's own update check.
+    // Force one explicitly every time the app becomes visible again.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && reg) reg.update().catch(() => {});
     });
     let refreshing = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {

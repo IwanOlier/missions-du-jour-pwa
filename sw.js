@@ -1,4 +1,4 @@
-const CACHE = "missions-du-jour-3404433182";
+const CACHE = "missions-du-jour-05fdc39ae7";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png",
   "./app.js", "./vendor/react.production.min.js", "./vendor/react-dom.production.min.js"
